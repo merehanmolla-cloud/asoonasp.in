@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>asoonasp | Global Settlement Layer</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@100;300;400;500;600&family=Syne:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Outfit', 'sans-serif'],
+                        display: ['Syne', 'sans-serif'],
+                    },
+                    colors: {
+                        dark: '#050505',
+                        templeBg: '#080808',
+                        ancientGold: '#C0A040',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root { --accent: #C0A040; --bg: #050505; --dim-white: rgba(255, 255, 255, 0.45); }
+        * { margin: 0; padding: 0; box-sizing: border-box; cursor: none !important; }
+
+        body {
+            background-color: var(--bg);
+            color: #ffffff;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        h1 { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 13vw; line-height: 0.85; letter-spacing: -0.06em; }
+        h2 { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 6vw; line-height: 1; letter-spacing: -0.05em; }
+        .label { font-size: 8px; text-transform: uppercase; letter-spacing: 0.8em; color: var(--dim-white); font-weight: 500; }
+        p { font-weight: 300; font-size: 18px; line-height: 1.8; color: var(--dim-white); }
+
+        #cursor-dot { position: fixed; width: 6px; height: 6px; background: #fff; border-radius: 50%; pointer-events: none; z-index: 10000; }
+        #cursor-ring { position: fixed; width: 35px; height: 35px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 50%; pointer-events: none; z-index: 9999; transition: all 0.3s cubic-bezier(0.19, 1, 0.22, 1); }
+
+        .dim-grad { background: linear-gradient(to bottom, #fff 10%, var(--dim-white) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .reveal-node { opacity: 0; transform: translateY(40px); transition: 1s cubic-bezier(0.16, 1, 0.3, 1); }
+        .reveal-node.active { opacity: 1; transform: translateY(0); }
+
+        .obsidian-panel { background: rgba(255,255,255,0.005); border: 1px solid rgba(255,255,255,0.02); backdrop-filter: blur(30px); transition: 0.5s ease; }
+        .obsidian-panel:hover { border-color: rgba(192, 160, 64, 0.2); }
+
+        .q-content { max-height: 0; overflow: hidden; transition: max-height 0.7s cubic-bezier(0.4, 0, 0.2, 1); opacity: 0; }
+        .q-item.active .q-content { max-height: 500px; opacity: 1; padding-top: 1rem; }
+        .q-item.active i { transform: rotate(180deg); color: #fff; }
+
+        #menu-overlay, .policy-overlay {
+            position: fixed; inset: 0; background: #050505; z-index: 200;
+            display: flex; align-items: center; justify-content: center;
+            clip-path: circle(0% at 100% 0%);
+            transition: clip-path 0.8s cubic-bezier(0.77, 0, 0.175, 1);
+        }
+        #menu-overlay.open, .policy-overlay.open { clip-path: circle(150% at 100% 0%); }
+        .menu-link { font-family: 'Syne', sans-serif; font-size: 8vh; font-weight: 700; letter-spacing: -0.04em; transition: 0.4s; }
+        .menu-link:hover { color: var(--accent); transform: translateX(20px); }
+
+        #noise { position: fixed; inset: 0; z-index: -1; opacity: 0.015; background: url('https://grainy-gradients.vercel.app/noise.svg'); pointer-events: none; }
+        
+        .policy-content { max-width: 800px; height: 70vh; overflow-y: auto; padding-right: 20px; }
+        .policy-content::-webkit-scrollbar { width: 2px; }
+        .policy-content::-webkit-scrollbar-thumb { background: var(--accent); }
+    </style>
+</head>
+<body>
+
+    <div id="cursor-dot"></div>
+    <div id="cursor-ring"></div>
+    <div id="noise"></div>
+
+    <div id="menu-overlay">
+        <div class="flex flex-col items-start gap-4 p-10">
+            <span class="label mb-4">Navigation</span>
+            <a href="#home" class="menu-link close-menu">Home</a>
+            <a href="#why-us" class="menu-link close-menu">Protocol</a>
+            <a href="#target" class="menu-link close-menu">Target</a>
+            <a href="#founder" class="menu-link close-menu">Founder</a>
+            <a href="#faq" class="menu-link close-menu">FAQ</a>
+            <a href="#contact" class="menu-link close-menu">Contact</a>
+        </div>
+    </div>
+
+    <div id="privacy-overlay" class="policy-overlay">
+        <div class="p-10 w-full max-w-4xl">
+            <button class="label border border-white/20 px-6 py-3 rounded-full mb-10 hover:bg-white hover:text-black transition close-policy">Back to Site</button>
+            <div class="policy-content">
+                <h2 class="text-4xl mb-6">Privacy Policy</h2>
+                <p class="mb-4">At asoonasp.in, we prioritize the security of your financial data. We do not store private keys or sensitive personal identifiers on centralized servers. Our protocol operates on a need-to-know basis for transaction validation only.</p>
+                <p class="mb-4">Information we collect: We monitor public wallet addresses and transaction hashes to ensure successful liquidity routing. Your IP address may be used for DDoS protection and geographic compliance.</p>
+                <p class="mb-4">Data Usage: Your data is never sold. It is exclusively used to facilitate the bridging between local payment systems and global liquidity layers.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="terms-overlay" class="policy-overlay">
+        <div class="p-10 w-full max-w-4xl">
+            <button class="label border border-white/20 px-6 py-3 rounded-full mb-10 hover:bg-white hover:text-black transition close-policy">Back to Site</button>
+            <div class="policy-content">
+                <h2 class="text-4xl mb-6">Terms of Use</h2>
+                <p class="mb-4">By accessing asoonasp.in, you agree to comply with international anti-money laundering (AML) and counter-terrorist financing (CTF) regulations. Our service is a settlement layer and does not constitute financial advice.</p>
+                <p class="mb-4">Users are responsible for ensuring that their use of crypto-assets complies with their local jurisdiction. asoonasp.in is not liable for loss of funds due to user error, including incorrect wallet addresses.</p>
+                <p class="mb-4">System Availability: While we strive for 100% uptime, maintenance of liquidity rails may result in temporary settlement delays.</p>
+            </div>
+        </div>
+    </div>
+
+    <nav class="fixed top-0 w-full z-[110] flex justify-between items-center px-10 py-10 mix-blend-difference">
+        <div class="font-display text-2xl font-bold tracking-tighter">
+            asoonasp<span class="text-ancientGold">.in</span>
+        </div>
+        <div class="flex items-center gap-10">
+            <div class="hidden lg:flex gap-14 text-[9px] uppercase tracking-[0.5em] font-medium opacity-50">
+                <a href="#why-us" class="hover:text-white transition">Protocol</a>
+                <a href="#target" class="hover:text-white transition">Target</a>
+                <a href="#founder" class="hover:text-white transition">Founder</a>
+                <a href="#faq" class="hover:text-white transition">FAQ</a>
+            </div>
+            <a href="https://x.com/asoonaspfr?s=21" target="_blank" class="hover:text-white transition"><i class="fa-brands fa-x-twitter"></i></a>
+            <button id="menu-btn" class="label border border-white/20 px-6 py-3 rounded-full hover:bg-white hover:text-black transition">Menu</button>
+        </div>
+    </nav>
+
+    <section id="home" class="min-h-screen flex flex-col justify-center items-center px-6 relative overflow-hidden">
+        <div class="max-w-7xl mx-auto z-10 text-center">
+            <div class="mb-10 overflow-hidden">
+                <span class="label text-ancientGold">Global Settlement Protocol</span>
+            </div>
+            <h1 class="font-black text-center reveal-node">PAY-<br><span class="dim-grad">ASOONASP.</span></h1>
+            <p class="max-w-xl mx-auto tracking-[0.2em] font-light mt-16 mb-20 uppercase reveal-node">Instant Speed.<br>Global Liquidity.</p>
+            <div class="flex flex-col md:flex-row gap-6 justify-center items-center reveal-node">
+                <a href="#why-us" class="label border border-white/10 px-10 py-4 rounded-full hover:border-white transition">Explore Mission</a>
+            </div>
+        </div>
+    </section>
+
+    <section id="why-us" class="py-60 px-8 max-w-7xl mx-auto border-t border-white/5">
+        <div class="grid lg:grid-cols-2 gap-40 items-start">
+            <div class="sticky top-40 h-fit reveal-node">
+                <span class="label text-ancientGold mb-8 block">01 / Rationale</span>
+                <h2 class="font-black mb-10">Why We <br>Exist.</h2>
+                <p class="text-2xl font-extralight text-white/50 leading-relaxed max-w-lg">
+                    asoonasp.in provides instant liquidity routing, closing the gap between local digital convenience and global settlement.
+                </p>
+            </div>
+            <div class="space-y-6">
+                <div class="obsidian-panel p-12 rounded-[2.5rem] reveal-node">
+                    <h4 class="label text-ancientGold mb-6">The Logic</h4>
+                    <p class="text-2xl font-light">Making borderless payments simpler and more intuitive for everyone.</p>
+                </div>
+                <div class="obsidian-panel p-12 rounded-[2.5rem] reveal-node">
+                    <h4 class="label text-ancientGold mb-6">The Solution</h4>
+                    <p class="text-2xl font-light">Eliminating banking delays using real-time liquidity protocols and AI routing.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="target" class="py-60 px-8 border-t border-white/5 bg-[#030303]/50">
+        <div class="max-w-7xl mx-auto relative">
+            <div class="grid md:grid-cols-3 gap-8 pt-20">
+                <div class="obsidian-panel p-12 rounded-[3rem] reveal-node">
+                    <i class="fa-solid fa-graduation-cap text-ancientGold mb-8 text-xl"></i>
+                    <h5 class="Syne text-xl font-bold mb-4">Students</h5>
+                    <p class="text-white/40 font-light">Simplify international tuition payments and allowance reception without the 5-day wait.</p>
+                </div>
+                <div class="obsidian-panel p-12 rounded-[3rem] reveal-node">
+                    <i class="fa-solid fa-laptop-code text-ancientGold mb-8 text-xl"></i>
+                    <h5 class="Syne text-xl font-bold mb-4">Freelancers</h5>
+                    <p class="text-white/40 font-light">Instant, borderless wage settlement for global digital work. Get paid as you work.</p>
+                </div>
+                <div class="obsidian-panel p-12 rounded-[3rem] reveal-node">
+                    <i class="fa-brands fa-x-twitter text-ancientGold mb-8 text-xl"></i>
+                    <h5 class="Syne text-xl font-bold mb-4">Creators</h5>
+                    <p class="text-white/40 font-light">A compliant liquidity corridor for social-media native earners and digital entrepreneurs.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="founder" class="py-60 px-8">
+        <div class="max-w-7xl mx-auto obsidian-panel p-20 md:p-32 rounded-[4rem] flex flex-col md:flex-row items-center gap-20 overflow-hidden relative reveal-node">
+            <div class="flex-1 z-10">
+                <span class="label text-ancientGold mb-10 block">Directorship</span>
+                <h2 class="font-black mb-6 Syne">Rehan <br>Molla.</h2>
+                <p class="label font-bold text-white mb-16 Syne">BBA | 4+ Years Crypto Authority</p>
+                <div class="flex gap-10">
+                    <a href="https://x.com/rehandrypto?s=21" target="_blank" class="text-2xl text-white/30 hover:text-white transition"><i class="fa-brands fa-x-twitter"></i></a>
+                    <a href="https://t.me/rehanasoonasp" target="_blank" class="text-2xl text-white/30 hover:text-white transition"><i class="fa-brands fa-telegram"></i></a>
+                    <a href="https://www.linkedin.com/in/merehanmolla" target="_blank" class="text-2xl text-white/30 hover:text-white transition"><i class="fa-brands fa-linkedin-in"></i></a>
+                </div>
+            </div>
+            <div class="flex-1 text-right z-10">
+                <p class="text-3xl font-extralight italic text-white/60">"We make global value as liquid as global data."</p>
+            </div>
+        </div>
+    </section>
+
+    <section id="faq" class="py-60 px-8 max-w-4xl mx-auto">
+        <h2 class="font-black mb-20 text-center Syne">Inquiries.</h2>
+        <div class="space-y-4">
+            <div class="q-item obsidian-panel p-8 rounded-3xl reveal-node">
+                <div class="flex justify-between items-center cursor-pointer">
+                    <span class="label text-white">Why are we here?</span>
+                    <i class="fa-solid fa-chevron-down text-ancientGold text-xs transition-transform duration-300"></i>
+                </div>
+                <div class="q-content text-sm text-white/40 font-light leading-relaxed">
+                    We are here to dismantle the archaic barriers of traditional finance. The world operates in milliseconds, but banking settlements still take days. Asoonasp exists to synchronize the speed of money with the speed of the internet.
+                </div>
+            </div>
+            <div class="q-item obsidian-panel p-8 rounded-3xl reveal-node">
+                <div class="flex justify-between items-center cursor-pointer">
+                    <span class="label text-white">Why asoonasp.in?</span>
+                    <i class="fa-solid fa-chevron-down text-ancientGold text-xs transition-transform duration-300"></i>
+                </div>
+                <div class="q-content text-sm text-white/40 font-light leading-relaxed">
+                    We bridge the gap between instant local payments and instant global liquidity via real-time settlement rails. No hidden fees, no unnecessary middlemen.
+                </div>
+            </div>
+            <div class="q-item obsidian-panel p-8 rounded-3xl reveal-node">
+                <div class="flex justify-between items-center cursor-pointer">
+                    <span class="label text-white">Is it secure?</span>
+                    <i class="fa-solid fa-chevron-down text-ancientGold text-xs transition-transform duration-300"></i>
+                </div>
+                <div class="q-content text-sm text-white/40 font-light leading-relaxed">
+                    Our protocol utilizes institutional-grade encryption and multi-sig liquidity pools to ensure every settlement is verified and immutable.
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="contact" class="py-60 px-8 border-t border-white/5 bg-[#030303]">
+        <div class="max-w-7xl mx-auto grid lg:grid-cols-2 gap-32">
+            <div class="reveal-node sticky top-40 h-fit">
+                <h2 class="font-black leading-none mb-10 Syne">Connectivity.</h2>
+                <!-- UPDATED EMAIL -->
+                <p class="text-sm opacity-50 mb-6">Contact us at: <a href="mailto:asoonasp.in@gmail.com" class="text-ancientGold">asoonasp.in@gmail.com</a></p>
+                <div class="flex gap-10 opacity-30 pt-4">
+                    <a href="https://x.com/asoonaspfr?s=21" target="_blank"><i class="fa-brands fa-x-twitter text-4xl"></i></a>
+                    <a href="https://t.me/rehanasoonasp" target="_blank"><i class="fa-brands fa-telegram text-4xl"></i></a>
+                </div>
+            </div>
+            <form class="space-y-6 reveal-node">
+                <div class="grid grid-cols-2 gap-4">
+                    <input type="text" placeholder="Identity" class="w-full bg-white/5 border border-white/10 p-6 rounded-2xl focus:outline-none focus:border-white/50 text-xs text-white">
+                    <input type="email" placeholder="official@email.co" class="w-full bg-white/5 border border-white/10 p-6 rounded-2xl focus:outline-none focus:border-white/50 text-xs text-white">
+                </div>
+                <textarea placeholder="PROPOSAL / ACCESS REQUEST" rows="5" class="w-full bg-white/5 border border-white/10 p-6 rounded-2xl focus:outline-none focus:border-white/50 text-xs text-white"></textarea>
+                <button type="submit" class="label text-white w-full py-6 bg-ancientGold hover:bg-white hover:text-black transition rounded-full">Initialize Contact</button>
+            </form>
+        </div>
+    </section>
+
+    <!-- FOOTER WITH ADDED TWITTER LOGO AT THE END -->
+    <footer class="py-20 border-t border-white/5 px-8">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-10">
+            <div class="font-display text-xl font-bold tracking-tighter Syne">asoonasp<span class="text-ancientGold">.in</span></div>
+            <div class="flex gap-8 text-[8px] uppercase tracking-[0.4em] text-white/40">
+                <button id="open-privacy" class="hover:text-white transition">Privacy Policy</button>
+                <button id="open-terms" class="hover:text-white transition">Terms of Use</button>
+            </div>
+            <div class="text-[8px] uppercase tracking-[0.6em] text-white/20">© 2026 Institutional Settlement Layer.</div>
+            <div class="flex gap-8 text-white/30">
+                <a href="https://x.com/asoonaspfr?s=21" target="_blank" class="hover:text-white transition"><i class="fa-brands fa-x-twitter"></i></a>
+                <a href="https://t.me/rehanasoonasp" target="_blank" class="hover:text-white transition"><i class="fa-brands fa-telegram"></i></a>
+                <!-- ADDED: Personal Twitter at the very end -->
+                <a href="https://x.com/rehandrypto?s=21" target="_blank" class="hover:text-white transition"><i class="fa-brands fa-x-twitter"></i></a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // --- CURSOR ---
+        const dot = document.getElementById('cursor-dot');
+        const ring = document.getElementById('cursor-ring');
+        document.addEventListener('mousemove', (e) => {
+            gsap.to(dot, { x: e.clientX, y: e.clientY, duration: 0 });
+            gsap.to(ring, { x: e.clientX - 17, y: e.clientY - 17, duration: 0.25 });
+        });
+
+        // --- MENU LOGIC ---
+        const menuBtn = document.getElementById('menu-btn');
+        const menuOverlay = document.getElementById('menu-overlay');
+        const closeLinks = document.querySelectorAll('.close-menu');
+
+        menuBtn.onclick = () => {
+            menuOverlay.classList.toggle('open');
+            menuBtn.innerText = menuOverlay.classList.contains('open') ? "Close" : "Menu";
+        };
+
+        closeLinks.forEach(link => {
+            link.onclick = () => {
+                menuOverlay.classList.remove('open');
+                menuBtn.innerText = "Menu";
+            };
+        });
+
+        // --- POLICY LOGIC ---
+        const privacyBtn = document.getElementById('open-privacy');
+        const termsBtn = document.getElementById('open-terms');
+        const privacyOverlay = document.getElementById('privacy-overlay');
+        const termsOverlay = document.getElementById('terms-overlay');
+        const closePolicies = document.querySelectorAll('.close-policy');
+
+        privacyBtn.onclick = () => privacyOverlay.classList.add('open');
+        termsBtn.onclick = () => termsOverlay.classList.add('open');
+        closePolicies.forEach(btn => {
+            btn.onclick = () => {
+                privacyOverlay.classList.remove('open');
+                termsOverlay.classList.remove('open');
+            }
+        });
+
+        // --- OBSERVER ---
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add('active'); });
+        }, { threshold: 0.1 });
+
+        document.querySelectorAll('.reveal-node').forEach(node => observer.observe(node));
+
+        // --- FAQ ---
+        document.querySelectorAll('.q-item').forEach(item => {
+            item.querySelector('.cursor-pointer').addEventListener('click', () => {
+                item.classList.toggle('active');
+            });
+        });
+    </script>
+</body>
+</html>
